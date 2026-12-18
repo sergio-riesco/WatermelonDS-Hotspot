@@ -76,6 +76,10 @@ android {
     }
     buildTypes {
         getByName("release") {
+            // Hotspot fork: own app ID so it installs next to the official WatermelonDS.
+            applicationIdSuffix = ".hotspot"
+            versionNameSuffix = "-hotspot2"
+            manifestPlaceholders["appName"] = "WatermelonDS Hotspot"
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             externalNativeBuild {
@@ -154,9 +158,17 @@ android {
 }
 
 androidComponents {
+    // Hotspot fork: name release APKs like WatermelonDS-Hotspot-0.8.1-hotspot2.apk
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName?.set(
+                output.versionName.map { "WatermelonDS-Hotspot-$it.apk" }
+            )
+        }
+    }
     onVariants(selector().withName("gitHubProdDebug")) { variant ->
         // Keep prod-debug distinct from other debug/release variants.
-        variant.manifestPlaceholders.put("appName", "debug WatermelonDS")
+        variant.manifestPlaceholders.put("appName", "debug WatermelonDS Hotspot")
         variant.sources.res?.addStaticSourceDirectory("src/nightly/res")
     }
 }

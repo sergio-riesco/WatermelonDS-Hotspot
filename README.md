@@ -20,9 +20,9 @@ On the same two phones, the connection went from 100–570 ms freezes to a stead
 
 ## How to play
 
-1. Install the APK from [Releases](https://github.com/sergio-riesco/WatermelonDS-Hotspot/releases/latest) on both
-   phones. It's called **WatermelonDS Hotspot** and installs next to the normal WatermelonDS, with its own settings
-   and saves.
+1. Download `WatermelonDS-Hotspot-<version>.apk` from
+   [Releases](https://github.com/sergio-riesco/WatermelonDS-Hotspot/releases/latest) and install it on both phones.
+   It's called **WatermelonDS Hotspot** and installs next to the normal WatermelonDS, with its own settings and saves.
 2. **Host phone:** turn the **hotspot on** (Wi-Fi itself can be off).
 3. **Other phone:** connect to that hotspot in Wi-Fi settings, then close the settings screen.
 4. **Host:** open **Multiplayer** and create a room as usual. With the hotspot on, it uses it automatically.
@@ -44,6 +44,9 @@ Same requirements as WatermelonDS (see [Building](#building) below). Clone this 
 git clone --recurse-submodules -b hotspot https://github.com/sergio-riesco/WatermelonDS-Hotspot.git
 gradlew.bat :app:assembleGitHubProdDebug -Pwmds.abis=arm64-v8a
 ```
+
+For a signed release APK (`WatermelonDS-Hotspot-<version>.apk`), add your keystore to `local.properties` as
+described under [Building](#building) and run `gradlew.bat :app:assembleGitHubProdRelease -Pwmds.abis=arm64-v8a`.
 
 `-Pwmds.abis=arm64-v8a` builds only for 64-bit ARM, which is much faster. The changes are in
 `app/src/main/java/me/magnum/melonds/multiplayer/MultiplayerDirectNetwork.kt` (`hotspotRoute`, `stationRoute`).
