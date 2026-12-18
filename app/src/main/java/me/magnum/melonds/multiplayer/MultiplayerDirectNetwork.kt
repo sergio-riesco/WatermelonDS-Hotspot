@@ -3,6 +3,8 @@ package me.magnum.melonds.multiplayer
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pGroup
@@ -50,14 +52,70 @@ object MultiplayerDirectNetwork {
     fun checkAvailable(context: Context) {
         check(supported(context)) { "Direct Wi-Fi is unavailable" }
         check(context.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED) { "Wi-Fi permission is required" }
-        check((context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isWifiEnabled == true) {
+        // Hosting over this phone's hotspot works with Wi-Fi itself switched off.
+        check((context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isWifiEnabled == true ||
+            hotspotRoute(context) != null) {
             "Wi-Fi is disabled"
         }
     }
 
+    // ---- Hotspot mode -------------------------------------------------------------------------
+    //
+    // On Wi-Fi Direct, Android treats the phone as "not connected" and scans for saved networks
+    // every ~20 s, taking the radio off the channel for a few seconds each time; DS local
+    // wireless stalls through every scan. A phone joined to the host's hotspot is "connected" and
+    // scans far less. The room and DS packet code is unchanged: hotspot mode only supplies a
+    // different Route. A host with its hotspot on uses it automatically; its rooms are announced
+    // with HOTSPOT_NETWORK as their network name, and guests join them over their Wi-Fi.
+
+    const val HOTSPOT_NETWORK = "HOTSPOT"
+    private const val HOTSPOT_PASSWORD = "hotspot"
+    private val HOTSPOT_INTERFACE = Regex("^(ap|swlan|softap|wlan)\\d+$")
+
+    fun isHotspot(name: String?): Boolean = name == HOTSPOT_NETWORK
+
+    /** This phone's own hotspot, if it's on: the host side of a hotspot room. */
+    fun hotspotRoute(context: Context): Route? = runCatching {
+        val station = stationInterface(context)
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { it.isUp && !it.isLoopback && it.index > 0 && it.name != station && HOTSPOT_INTERFACE.matches(it.name) }
+            .firstNotNullOfOrNull { iface ->
+                iface.inetAddresses.toList().filterIsInstance<Inet4Address>()
+                    .firstOrNull { it.isSiteLocalAddress }
+                    ?.let { Route(it, it, iface.index) }
+            }
+    }.getOrNull()
+
+    /** The hotspot this phone is connected to as a normal Wi-Fi client: the guest side. */
+    fun stationRoute(context: Context): Route? = runCatching {
+        val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        cm.allNetworks.firstNotNullOfOrNull { network ->
+            if (cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true) return@firstNotNullOfOrNull null
+            val links = cm.getLinkProperties(network) ?: return@firstNotNullOfOrNull null
+            val iface = NetworkInterface.getByName(links.interfaceName ?: return@firstNotNullOfOrNull null)
+                ?: return@firstNotNullOfOrNull null
+            val local = links.linkAddresses.map { it.address }.filterIsInstance<Inet4Address>().firstOrNull()
+                ?: return@firstNotNullOfOrNull null
+            val gateway = links.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway as? Inet4Address
+                ?: return@firstNotNullOfOrNull null
+            Route(gateway, local, iface.index)
+        }
+    }.getOrNull()
+
+    private fun stationInterface(context: Context): String? = runCatching {
+        val cm = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+            ?.let { cm.getLinkProperties(it)?.interfaceName }
+    }.getOrNull()
+
     suspend fun create(context: Context, code: String = "") = withContext(Dispatchers.Main.immediate) {
         checkAvailable(context)
         check(owner == null)
+        hotspotRoute(context)?.let { route ->
+            android.util.Log.i("MultiplayerDirect", "Hosting over this phone's hotspot at ${route.owner.hostAddress}")
+            current = Network(HOTSPOT_NETWORK, HOTSPOT_PASSWORD, route)
+            return@withContext
+        }
         val application = context.applicationContext
         val manager = application.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
             ?: error("Direct Wi-Fi is unavailable")
@@ -118,6 +176,7 @@ object MultiplayerDirectNetwork {
 
     suspend fun stop() = withContext(Dispatchers.Main.immediate) {
         owner?.let { close(it) }
+        if (owner == null) current = null
     }
 
     suspend fun advertise(record: Map<String, String>) = withContext(Dispatchers.Main.immediate) {
@@ -170,6 +229,11 @@ object MultiplayerDirectNetwork {
     }
 
     suspend fun join(context: Context, name: String, password: String): Route = withContext(Dispatchers.Main.immediate) {
+        if (isHotspot(name)) {
+            val route = stationRoute(context) ?: error("Connect to the host's hotspot in Wi-Fi settings first")
+            android.util.Log.i("MultiplayerDirect", "Joining over the hotspot at ${route.owner.hostAddress}")
+            return@withContext route
+        }
         checkAvailable(context)
         check(owner == null && member == null)
         val application = context.applicationContext

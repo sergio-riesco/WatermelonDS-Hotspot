@@ -1,3 +1,27 @@
+# WatermelonDS Hotspot (fork)
+
+This fork adds a **hotspot mode** to DS local wireless play. Everything else is unchanged.
+
+**Why:** on Wi-Fi Direct, Android counts a phone as "not connected" and scans for its saved
+networks every ~20 s. Each scan takes the radio off the channel for a few seconds, and DS
+local wireless stalls through every scan: the lag spikes every ~20 s. A phone joined to the
+host's hotspot counts as connected and scans far less. In tests, the same two phones went
+from 100-570 ms stalls to a 5 ms median with no stalls.
+
+**How to play:**
+1. Host phone: turn the **hotspot ON** (Wi-Fi can be OFF).
+2. Other phone: connect to that hotspot in Wi-Fi settings, then close the settings screen.
+3. Host: create a room as usual. With the hotspot on, the room uses it automatically.
+4. Other phone: the room appears in the nearby list (or join by code) as usual.
+
+Without the hotspot on, hosting uses Wi-Fi Direct exactly like upstream WatermelonDS.
+Code: `MultiplayerDirectNetwork.kt` (`hotspotRoute`, `stationRoute`).
+
+Debug builds install as "WatermelonDS Hotspot", next to the normal app. Build only for
+64-bit ARM phones with `gradlew.bat :app:assembleGitHubProdDebug -Pwmds.abis=arm64-v8a`.
+
+---
+
 # WatermelonDS
 
 <p align="center">

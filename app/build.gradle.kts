@@ -11,6 +11,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Optional: build only some ABIs locally, e.g. -Pwmds.abis=arm64-v8a
+val onlyAbis: List<String>? = (findProperty("wmds.abis") as String?)?.split(",")?.map { it.trim() }
+
 data class LibrashaderAbiTarget(
     val abi: String,
     val rustTarget: String,
@@ -57,7 +60,7 @@ android {
         manifestPlaceholders["appName"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64").filter { onlyAbis == null || it in onlyAbis })
         }
         externalNativeBuild {
             cmake {
@@ -83,9 +86,11 @@ android {
         }
         getByName("debug") {
             applicationIdSuffix = ".dev"
+            // Hotspot fork: optimise the emulator core even in debug builds, or DS games run slowly.
+            manifestPlaceholders["appName"] = "WatermelonDS Hotspot"
             externalNativeBuild {
                 cmake {
-                    arguments("-DMELONDS_ANDROID_DEBUG_BUILD=1")
+                    arguments("-DMELONDS_ANDROID_DEBUG_BUILD=0", "-DCMAKE_BUILD_TYPE=Release")
                 }
             }
         }
@@ -265,7 +270,7 @@ val librashaderAbiTargets = listOf(
         ndkLibTriple = "x86_64-linux-android",
         clangPrefix = "x86_64-linux-android",
     ),
-)
+).filter { onlyAbis == null || it.abi in onlyAbis }
 
 fun librashaderToolSearchDirs(): List<File> {
     val pathDirs = System.getenv("PATH")
