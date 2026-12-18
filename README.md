@@ -1,26 +1,63 @@
-# WatermelonDS Hotspot (fork)
+# WatermelonDS Hotspot
 
-This fork adds a **hotspot mode** to DS local wireless play. Everything else is unchanged.
+**WatermelonDS with a hotspot mode for DS local wireless play: no more lag spikes every 20 seconds.**
 
-**Why:** on Wi-Fi Direct, Android counts a phone as "not connected" and scans for its saved
-networks every ~20 s. Each scan takes the radio off the channel for a few seconds, and DS
-local wireless stalls through every scan: the lag spikes every ~20 s. A phone joined to the
-host's hotspot counts as connected and scans far less. In tests, the same two phones went
-from 100-570 ms stalls to a 5 ms median with no stalls.
+<p align="center">
+  <a href="https://github.com/sergio-riesco/WatermelonDS-Hotspot/releases/latest"><img src=".github/images/readme/github-download-apk.png" width="147" alt="Download APK" /></a>
+</p>
 
-**How to play:**
-1. Host phone: turn the **hotspot ON** (Wi-Fi can be OFF).
-2. Other phone: connect to that hotspot in Wi-Fi settings, then close the settings screen.
-3. Host: create a room as usual. With the hotspot on, the room uses it automatically.
-4. Other phone: the room appears in the nearby list (or join by code) as usual.
+An unofficial fork of [WatermelonDS](https://github.com/SapphireRhodonite/WatermelonDS). The only change is how two
+phones connect for local multiplayer; the emulator itself is exactly the same.
 
-Without the hotspot on, hosting uses Wi-Fi Direct exactly like upstream WatermelonDS.
-Code: `MultiplayerDirectNetwork.kt` (`hotspotRoute`, `stationRoute`).
+## Why
 
-Debug builds install as "WatermelonDS Hotspot", next to the normal app. Build only for
-64-bit ARM phones with `gradlew.bat :app:assembleGitHubProdDebug -Pwmds.abis=arm64-v8a`.
+WatermelonDS connects phones with Wi-Fi Direct. While a phone is on Wi-Fi Direct, Android counts it as
+"not connected" and searches for its saved Wi-Fi networks **every ~20 seconds**. Each search takes the radio
+off the game's channel for a few seconds, so local wireless games freeze or stutter every 20 seconds.
+
+When one phone joins the other's **hotspot**, Android counts it as connected and searches far less often.
+On the same two phones, the connection went from 100–570 ms freezes to a steady ~5 ms.
+
+## How to play
+
+1. Install the APK from [Releases](https://github.com/sergio-riesco/WatermelonDS-Hotspot/releases/latest) on both
+   phones. It's called **WatermelonDS Hotspot** and installs next to the normal WatermelonDS, with its own settings
+   and saves.
+2. **Host phone:** turn the **hotspot on** (Wi-Fi itself can be off).
+3. **Other phone:** connect to that hotspot in Wi-Fi settings, then close the settings screen.
+4. **Host:** open **Multiplayer** and create a room as usual. With the hotspot on, it uses it automatically.
+5. **Other phone:** open **Multiplayer** and join the room from the nearby list, or with its code.
+
+If the host's hotspot is off, rooms use Wi-Fi Direct exactly like the original app.
+
+**Tips**
+* The slower phone sets the game speed for both. On older phones, 2D games such as *Advance Wars: Dual Strike*,
+  *Tetris DS* or *Meteos* run much better than 3D ones.
+* Single-card (Download Play) games only need the game on the host phone.
+* Only 64-bit ARM phones are supported by the release APK.
+
+## Building this fork
+
+Same requirements as WatermelonDS (see [Building](#building) below). Clone this fork instead:
+
+```
+git clone --recurse-submodules -b hotspot https://github.com/sergio-riesco/WatermelonDS-Hotspot.git
+gradlew.bat :app:assembleGitHubProdDebug -Pwmds.abis=arm64-v8a
+```
+
+`-Pwmds.abis=arm64-v8a` builds only for 64-bit ARM, which is much faster. The changes are in
+`app/src/main/java/me/magnum/melonds/multiplayer/MultiplayerDirectNetwork.kt` (`hotspotRoute`, `stationRoute`).
+
+## License and credits
+
+GPL-3.0, like WatermelonDS. All credit for the emulator goes to the authors of
+[WatermelonDS](https://github.com/SapphireRhodonite/WatermelonDS),
+[melonDS Android](https://github.com/rafaelvcaetano/melonDS-android) and [melonDS](https://melonds.kuribo64.net/).
 
 ---
+
+*The original WatermelonDS README follows. Its download, install and bug report links are for the official app,
+which doesn't have hotspot mode.*
 
 # WatermelonDS
 
@@ -68,7 +105,7 @@ Both emulators are controller-first. Choose **WatermelonDS** for high-fidelity N
 Everything from the upstream Android port, plus:
 
 ### Local multiplayer
-* Local DS multiplayer over Wi-Fi Direct, including Download Play, PictoChat, and cross-play with SeedlessDS.
+* Local DS multiplayer over Wi-Fi Direct (or a phone's hotspot, in this fork), including Download Play, PictoChat, and cross-play with SeedlessDS.
 
 ### RetroAchievements
 *  Achievements, leaderboards and Hardcore mode, with a shared card style for the in-game popups
